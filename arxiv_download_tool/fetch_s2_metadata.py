@@ -43,6 +43,11 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INDEX_GLOB = os.path.join(HERE, "arxiv_index", "arxiv_title_index*.tsv")
+WITHDRAWN_IDS_PATH = os.path.join(
+    HERE,
+    "arxiv_index",
+    "withdrawn_arxiv_ids.txt",
+)
 # Records are sharded as <out_dir>/<year>/<Subject>/metadata.jsonl
 OUT_DIR_DEFAULT = os.path.join(HERE, "arxiv_full_metadata")
 SHARD_GLOB = os.path.join("*", "*", "metadata.jsonl")
@@ -140,12 +145,20 @@ def shard_writer(handles: dict, out_dir: str, year: str, subject: str):
 
 def load_all_ids() -> list[str]:
     """Every arXiv id across the shards, newest -> oldest."""
+    withdrawn = set()
+    if os.path.isfile(WITHDRAWN_IDS_PATH):
+        with open(WITHDRAWN_IDS_PATH, encoding="utf-8") as handle:
+            withdrawn = {
+                line.strip()
+                for line in handle
+                if line.strip() and not line.lstrip().startswith("#")
+            }
     ids = []
     for shard in sorted(glob.glob(INDEX_GLOB)):
         with open(shard, encoding="utf-8") as fh:
             for line in fh:
                 i = line.find("\t")
-                if i > 0:
+                if i > 0 and line[:i] not in withdrawn:
                     ids.append(line[:i])
     ids.sort(key=chrono_key, reverse=True)
     return ids
